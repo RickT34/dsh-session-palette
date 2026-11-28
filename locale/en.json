@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session palette",
+    "description": "Press Ctrl+Shift+, (macOS: Cmd+Shift+,) to find and switch sessions. Use /n to find a workspace and start a session, or /r to open the native rename dialog. Rebind the shortcut in DSH settings."
+  }
+}

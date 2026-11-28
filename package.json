@@ -1,0 +1,39 @@
+{
+  "name": "dsh-session-palette",
+  "version": "0.1.0",
+  "description": "Keyboard-first session navigation and commands for DeepSeek Harness.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./dist/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "dist/client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "keywords": ["dsh-plugin", "deepseek-harness", "command-palette"],
+  "scripts": {
+    "build": "esbuild src/client.js --bundle --format=iife --loader:.css=text --outfile=dist/client.js",
+    "test": "node --test",
+    "prepack": "npm run build"
+  },
+  "dsh": {
+    "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" },
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-remote-access",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-workspace-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-shortcuts",
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "devDependencies": { "esbuild": "0.28.0" }
+}
