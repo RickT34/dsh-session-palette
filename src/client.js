@@ -1,8 +1,11 @@
-import { createShortcut, modalId, openNativeRename, runNavigation, workspaceAccessSnapshot, workspaceCreateSource } from './actions.js'
+import { createShortcut, modalId, openNativeSettings, openNativeWorkspacePicker, openSidebarTab, runNavigation, runSessionFork, runSessionMenuCommand,
+  workspaceAccessSnapshot, workspaceCreateSource } from './actions.js'
 import { dictionaries } from './locales.js'
-import { commands, createCatalogs, currentSession, matches, matchesCommand, parseQuery, searchSessionRows,
+import { commandCompletion, commands, createCatalogs, currentSession, matches, missingCommandSession, parseQuery, searchCommands, searchSessionRows,
   sessionNumberKey, sessionNumberTarget, stepSelection } from './model.js'
+import { canOpenWithSpace, createSpacePreference } from './space.js'
 import css from './palette.css'
+import settingsCss from './settings.css'
 
 const ns = 'dsh-session-palette'
 const emptyRows = []
@@ -17,10 +20,18 @@ window.__ModuleLoader__.load({
   factory(require) {
     const { createElement: h, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = require('react')
 
+    function useHostSnapshot(source) {
+      // Host observables can be class instances whose methods need their receiver.
+      const [subscribe, getSnapshot] = useMemo(() => [
+        listener => source.subscribe(listener), () => source.getSnapshot(),
+      ], [source])
+      return useSyncExternalStore(subscribe, getSnapshot)
+    }
+
     function Palette({ ctx, t, dismiss }) {
-      const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot)
-      const workspaces = useSyncExternalStore(ctx.workspaces.list.subscribe, ctx.workspaces.list.getSnapshot)
-      const panel = useSyncExternalStore(ctx.layout.panelInfo.subscribe, ctx.layout.panelInfo.getSnapshot)
+      const sessions = useHostSnapshot(ctx.sessions.list)
+      const workspaces = useHostSnapshot(ctx.workspaces.list)
+      const panel = useHostSnapshot(ctx.layout.panelInfo)
       const catalogs = useMemo(() => createCatalogs(sessions, workspaces), [sessions, workspaces])
       const current = currentSession(sessions, panel)
       const [query, setQuery] = useState('')
@@ -36,8 +47,8 @@ window.__ModuleLoader__.load({
       const access = useMemo(() => workspaceAccessSnapshot(ctx.remoteAccess, workspaceRows), [ctx, workspaceRows])
       const grants = useSyncExternalStore(access.subscribe, access.getSnapshot)
       const rows = mode === 'commands'
-        ? commands.filter(row => matchesCommand(filter, row, t(row.label))).map(row => ({
-          ...row, title: t(row.label), disabled: row.id === 'rename' && (!current || current.blank),
+        ? searchCommands(filter, t).map(row => ({
+          ...row, title: t(row.label), disabled: missingCommandSession(row, current),
         }))
         : mode === 'workspaces'
           ? workspaceRows.filter((row, index) => grants[index] === '1' && matches(filter, row.title, row.detail))
@@ -68,22 +79,44 @@ window.__ModuleLoader__.load({
         setError(null)
       }
 
-      function selectCommand(id) {
-        if (id === 'new') {
+      function selectCommand(command) {
+        if (command.id === 'new') {
           changeQuery('/n ')
           input.current?.focus({ preventScroll: true })
-        } else if (id === 'rename') {
-          const target = currentSession(ctx.sessions.list.getSnapshot(), ctx.layout.panelInfo.getSnapshot())
-          if (!openNativeRename(ctx.contextMenus, target, close)) {
-            setError('renameUnavailable')
-            input.current?.focus({ preventScroll: true })
+          return
+        }
+        const target = currentSession(ctx.sessions.list.getSnapshot(), ctx.layout.panelInfo.getSnapshot())
+        if (missingCommandSession(command, target)) {
+          setError('sessionRequired')
+          return
+        }
+        let started
+        if (command.id === 'settings') {
+          started = openNativeSettings(ctx.slots, close)
+        } else if (command.id === 'open') {
+          const collapsed = Boolean(dialog.current?.closest('[data-sidebar-collapsed]'))
+          started = openNativeWorkspacePicker(ctx.slots, close, collapsed ? () => ctx.layout.toggleSidebar() : undefined)
+        } else if (command.id === 'fork') {
+          started = ctx.remoteAccess.source('session', target.id, 'session/fork').getSnapshot()
+          if (started) {
+            close()
+            void runSessionFork(ctx.uiWorkspace, target.id, key => ctx.contextMenus.notify(t(key)))
           }
+        } else if (command.scope === 'session') {
+          started = openSidebarTab(ctx.get('sidebarRight'), ctx.get('sidebarRightTabs'), command.id, target, close,
+            ctx.get('webTerminals'))
+        } else {
+          started = runSessionMenuCommand(ctx.contextMenus, command.id, target, close)
+        }
+        if (!started) {
+          setError('commandUnavailable')
+          input.current?.focus({ preventScroll: true })
         }
       }
 
       function select(row) {
-        if (!row || row.disabled) return
-        if (mode === 'commands') selectCommand(row.id)
+        if (!row) return
+        if (mode === 'commands') selectCommand(row)
         else {
           if (mode === 'workspaces' && !workspaceCreateSource(ctx.remoteAccess, row.id).getSnapshot()) {
             setError('workspaceUnavailable')
@@ -97,6 +130,10 @@ window.__ModuleLoader__.load({
       function handleKey(event) {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (event.key === ' ' && event.repeat && query === '') {
+          event.preventDefault()
+          return
+        }
         const numbered = mode === 'sessions' ? sessionNumberTarget(rows, query, event.key) : undefined
         if (numbered) {
           event.preventDefault()
@@ -112,10 +149,14 @@ window.__ModuleLoader__.load({
             setSelection(rows[index].id)
             break
           }
-          case 'Enter':
+          case 'Enter': {
             event.preventDefault()
-            select(active)
+            if (event.repeat && mode === 'commands') return
+            const completion = mode === 'commands' ? commandCompletion(active, filter) : undefined
+            if (completion) changeQuery(completion)
+            else select(active)
             break
+          }
         }
       }
 
@@ -158,14 +199,17 @@ window.__ModuleLoader__.load({
             className: `dsh-sp-token dsh-sp-number${digit ? '' : ' dsh-sp-number-empty'}`, 'aria-hidden': true,
           }, digit), row.token && h('kbd', { className: 'dsh-sp-token' }, row.token),
           h('span', { className: 'dsh-sp-title', title: row.title }, row.title),
-          row.detail && h('span', { className: 'dsh-sp-detail', title: row.detail }, row.detail))
+          row.detail && h('span', { className: 'dsh-sp-detail', title: row.detail }, row.detail),
+          mode === 'sessions' && row.running && h('span', { className: 'dsh-sp-running' },
+            h('span', { className: 'dsh-sp-running-dot', 'aria-hidden': true }), t('sessionRunning')),
+          )
         })),
       ),
       error && h('p', { className: 'dsh-sp-message dsh-sp-error', role: 'status' }, t(error)),
-      h('div', { className: 'dsh-sp-foot' }, commands.map(row => h('button', {
+      h('div', { className: 'dsh-sp-foot' }, commands.filter(row => row.footer).map(row => h('button', {
         key: row.id, type: 'button', className: 'dsh-sp-btn',
-        disabled: row.id === 'rename' && (!current || current.blank),
-        onClick: () => selectCommand(row.id),
+        disabled: missingCommandSession(row, current),
+        onClick: () => selectCommand(row),
       }, h('kbd', { className: 'dsh-sp-token' }, row.token), t(row.label)))),
       )
     }
@@ -175,6 +219,27 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(ns, dictionaries), `${ns}: dictionaries`)
         const t = ctx.locale.bind(ns)
+        const space = createSpacePreference(() => window.localStorage)
+        ctx.effect(() => {
+          window.addEventListener('storage', space.onStorage)
+          return () => window.removeEventListener('storage', space.onStorage)
+        }, `${ns}: preference sync`)
+        ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+          name: 'settings.general.item', id: `${ns}.space`, order: 17, locale: ns,
+        }, function SpaceSetting({ t }) {
+          const enabled = useSyncExternalStore(space.subscribe, space.getSnapshot)
+          const [failed, setFailed] = useState(false)
+          const label = useId()
+          return h('div', { className: 'dsh-sp-setting' },
+            h('style', null, settingsCss),
+            h('div', null, h('div', { id: label }, t('spaceSetting')),
+              failed && h('div', { className: 'dsh-sp-setting-error', role: 'alert' }, t('spaceSaveFailed'))),
+            h('button', {
+              type: 'button', role: 'switch', className: 'dsh-sp-switch', 'aria-checked': enabled, 'aria-labelledby': label,
+              onClick: () => setFailed(!space.save(!space.getSnapshot())),
+            }),
+          )
+        }))
         ctx.slots.inject('shell.overlay', function* () {
           let visible = false
           const listeners = new Set()
@@ -189,6 +254,16 @@ window.__ModuleLoader__.load({
             return useSyncExternalStore(subscribe, snapshot) ? h(Palette, { ctx, t, dismiss: () => update(false) }) : null
           })
           yield ctx.shortcuts.register(createShortcut(() => t('title'), () => update(!visible)))
+          yield ctx.shortcuts.observeFixedInput(input => {
+            if (visible || !space.getSnapshot()) return
+            const canOpen = canOpenWithSpace(input, sessionId => {
+              const binding = ctx.sessions.binding(sessionId)
+              return binding && ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot()
+            })
+            if (!canOpen) return
+            input.consume()
+            update(true)
+          })
         })
       },
     }

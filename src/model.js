@@ -1,6 +1,15 @@
 export const commands = [
-  { id: 'new', token: '/n', label: 'newSession', aliases: ['new'] },
-  { id: 'rename', token: '/r', label: 'renameSession', aliases: ['rename'] },
+  { id: 'new', token: '/n', label: 'newSession', aliases: ['new'], footer: true },
+  { id: 'open', token: '/open', label: 'addWorkspace', aliases: ['workspace-add', 'open folder'] },
+  { id: 'rename', token: '/r', label: 'renameSession', aliases: ['rename'], footer: true, scope: 'saved' },
+  { id: 'pin', token: '/pin', label: 'pinSession', aliases: ['unpin'], scope: 'saved' },
+  { id: 'archive', token: '/archive', label: 'archiveSession', aliases: [], scope: 'saved', completeBeforeRun: true },
+  { id: 'fork', token: '/fork', label: 'forkSession', aliases: ['branch'], scope: 'saved' },
+  { id: 'files', token: '/files', label: 'openFiles', aliases: ['explorer'], scope: 'session' },
+  { id: 'terminal', token: '/terminal', label: 'openTerminal', aliases: ['shell'], scope: 'session' },
+  { id: 'copy-id', token: '/copy id', label: 'copyId', aliases: [], scope: 'saved' },
+  { id: 'copy-markdown', token: '/copy markdown', label: 'copyMarkdown', aliases: ['markdown'], scope: 'saved' },
+  { id: 'settings', token: '/settings', label: 'openSettings', aliases: ['preferences'] },
 ]
 
 export function parseQuery(input) {
@@ -10,12 +19,26 @@ export function parseQuery(input) {
   const command = normalize(head)
   const filter = query.slice(head.length).trim()
   if (command === '/n' || command === '/new') return { mode: 'workspaces', filter }
-  return { mode: 'commands', filter: normalize(query.trim()).slice(1) }
+  return { mode: 'commands', filter: normalize(query.trim()).slice(1).replace(/\s+/gu, ' ') }
 }
 
 export function matchesCommand(filter, row, label) {
-  if (filter.length <= 1) return row.token.slice(1).startsWith(filter)
-  return matches(filter, label, ...row.aliases)
+  const token = row.token.slice(1)
+  if (token.startsWith(filter)) return true
+  return filter.length > 1 && matches(filter, token, label, ...row.aliases)
+}
+
+export function searchCommands(filter, translate) {
+  const exact = commands.find(row => row.token === `/${filter}`)
+  return exact ? [exact] : commands.filter(row => matchesCommand(filter, row, translate(row.label)))
+}
+
+export function commandCompletion(command, filter) {
+  if (command?.completeBeforeRun && command.token !== `/${filter}`) return command.token
+}
+
+export function missingCommandSession(command, session) {
+  return Boolean(command.scope && (!session || (command.scope === 'saved' && session.blank)))
 }
 
 function normalize(value = '') {
@@ -61,7 +84,7 @@ export function createCatalogs(sessions, workspaces) {
   })
   const sessionRows = Array.from(visible, ([id, session]) => ({
     id, title: session.displayTitle, detail: membership.get(id) ?? session.cwd,
-    lastActivity: activity(session.updatedAt),
+    running: session.running === true, lastActivity: activity(session.updatedAt),
   }))
   const newestFirst = (a, b) => a.lastActivity === b.lastActivity ? 0 : a.lastActivity > b.lastActivity ? -1 : 1
   return { sessions: sessionRows.sort(newestFirst), workspaces: workspaceRows.sort(newestFirst) }

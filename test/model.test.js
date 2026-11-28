@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { commands, createCatalogs, currentSession, matches, matchesCommand, parseQuery, searchSessionRows,
-  sessionNumberKey, sessionNumberTarget, stepSelection } from '../src/model.js'
+import { commandCompletion, commands, createCatalogs, currentSession, matches, matchesCommand, missingCommandSession, parseQuery, searchCommands,
+  searchSessionRows, sessionNumberKey, sessionNumberTarget, stepSelection } from '../src/model.js'
 
 for (const [input, expected] of [
   ['', { mode: 'sessions', filter: '' }],
@@ -38,6 +38,35 @@ test('short slash commands select exactly the intended action even if another la
   assert.deepEqual(suggested.map(row => row.id), ['rename'])
 })
 
+test('copy search exposes both choices until an exact subcommand is typed', () => {
+  const ids = input => searchCommands(parseQuery(input).filter, () => '').map(row => row.id)
+  assert.deepEqual(ids('/copy'), ['copy-id', 'copy-markdown'])
+  assert.deepEqual(ids('/copy  id'), ['copy-id'])
+  assert.deepEqual(ids('／ＣＯＰＹ　ＭＡＲＫＤＯＷＮ'), ['copy-markdown'])
+})
+
+test('partial archive queries complete before an Enter can run the command', () => {
+  const archive = searchCommands('ar', () => '')[0]
+  assert.equal(commandCompletion(archive, 'ar'), '/archive')
+  assert.equal(commandCompletion(archive, 'archive'), undefined)
+})
+
+test('settings is available without a conversation while saved-session actions are not', () => {
+  const settings = searchCommands('settings', () => '')[0]
+  const archive = searchCommands('archive', () => '')[0]
+  assert.equal(missingCommandSession(settings, undefined), false)
+  assert.equal(missingCommandSession(archive, undefined), true)
+  assert.equal(missingCommandSession(archive, { id: 'blank', blank: true }), true)
+})
+
+test('/open finds the native picker command even without a session', () => {
+  const { mode, filter } = parseQuery('/open')
+  const matches = searchCommands(filter, () => 'Open something')
+  assert.equal(mode, 'commands')
+  assert.deepEqual(matches.map(row => row.id), ['open'])
+  assert.equal(missingCommandSession(matches[0], undefined), false)
+})
+
 const summary = (id, updatedAt, extra = {}) => ({ id, displayTitle: id, updatedAt, retainedBy: {}, ...extra })
 
 test('recent catalogs exclude non-openable sessions and rank workspaces by real activity', () => {
@@ -59,6 +88,20 @@ test('recent catalogs exclude non-openable sessions and rank workspaces by real 
     ['standalone', '/ungrouped'], ['newer', 'B'], ['old', 'A'],
   ])
   assert.deepEqual(catalogs.workspaces.map(({ id }) => id), ['w2', 'w3', 'w1'])
+})
+
+test('a live running status updates search results without moving the session', () => {
+  const workspaces = { archivedSessionIds: [], items: [] }
+  const ids = ['older', 'newer']
+  const rows = running => searchSessionRows(createCatalogs({
+    ids, byId: {
+      older: summary('older', 100, { displayTitle: 'Project A', running }),
+      newer: summary('newer', 500, { displayTitle: 'Project B' }),
+    },
+  }, workspaces).sessions, 'Project').map(({ id, running }) => [id, running])
+
+  assert.deepEqual(rows(true), [['newer', false], ['older', true]])
+  assert.deepEqual(rows(false), [['newer', false], ['older', false]])
 })
 
 test('rename targets the visible main conversation, not a background-retained session', () => {

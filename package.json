@@ -1,8 +1,30 @@
 {
   "name": "dsh-session-palette",
   "version": "0.1.0",
-  "description": "Keyboard-first session navigation and commands for DeepSeek Harness.",
+  "description": "A VS Code-style command palette for DeepSeek Harness: press Space in the chat input to switch recent sessions or run quick session commands.",
+  "license": "MIT",
+  "author": "RickT34",
+  "homepage": "https://github.com/RickT34/dsh-session-palette#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RickT34/dsh-session-palette.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RickT34/dsh-session-palette/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek",
+    "deepseek-harness",
+    "command-palette",
+    "session-switcher",
+    "keyboard"
+  ],
   "type": "module",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./dist/client.js",
@@ -10,16 +32,25 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "dist/client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
-  "keywords": ["dsh-plugin", "deepseek-harness", "command-palette"],
+  "files": [
+    "index.js",
+    "dist/client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "esbuild src/client.js --bundle --format=iife --loader:.css=text --outfile=dist/client.js",
     "test": "node --test",
     "prepack": "npm run build"
   },
   "dsh": {
-    "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -35,5 +66,7 @@
       ]
     }
   },
-  "devDependencies": { "esbuild": "0.28.0" }
+  "devDependencies": {
+    "esbuild": "0.28.0"
+  }
 }

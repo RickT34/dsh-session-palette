@@ -1,0 +1,20 @@
+.dsh-sp-setting {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 16px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font-size: 14px; line-height: 20px;
+}
+.dsh-sp-setting-error { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dsh-sp-switch {
+  box-sizing: border-box; display: grid; align-items: center; justify-items: start;
+  width: 36px; height: 20px; flex: 0 0 36px; padding: 2px;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px;
+  background: var(--dsw-alias-bg-overlay); cursor: pointer;
+}
+.dsh-sp-switch[aria-checked="true"] {
+  justify-items: end; background: var(--dsw-alias-button-info-fill);
+}
+.dsh-sp-switch:focus-visible { outline: 2px solid var(--dsw-alias-border-selected); outline-offset: 2px; }
+.dsh-sp-switch::before {
+  content: ''; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--dsw-alias-switch-thumb);
+}

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session palette",
-    "description": "Press Ctrl+Shift+, (macOS: Cmd+Shift+,) to find and switch sessions. Use /n to find a workspace and start a session, or /r to open the native rename dialog. Rebind the shortcut in DSH settings."
+    "description": "A VS Code-style session palette for the chat input: press Space in an empty composer to switch recent sessions or run quick session commands. Rebind the shortcut in DSH settings."
   }
 }
