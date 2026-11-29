@@ -1,6 +1,7 @@
 export const dictionaries = {
   zh: {
     title: '会话命令面板', close: '关闭',
+    focusComposer: '聚焦聊天输入框',
     spaceSetting: '空输入框按空格打开会话命令面板', spaceSaveFailed: '无法保存到此浏览器',
     recent: '最近会话', workspaces: '工作区', commands: '会话命令', sessionRunning: '运行中',
     sessionQuery: '搜索会话或工作区名…', workspaceQuery: '搜索工作区…', commandQuery: '搜索会话命令…',
@@ -15,6 +16,7 @@ export const dictionaries = {
   },
   en: {
     title: 'Session palette', close: 'Close',
+    focusComposer: 'Focus chat input',
     spaceSetting: 'Space opens the session palette in an empty chat input', spaceSaveFailed: 'Could not save in this browser',
     recent: 'Recent sessions', workspaces: 'Workspaces', commands: 'Session commands', sessionRunning: 'Running',
     sessionQuery: 'Search sessions or workspace names…', workspaceQuery: 'Search workspaces…', commandQuery: 'Search session commands…',

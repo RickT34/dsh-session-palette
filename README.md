@@ -82,6 +82,7 @@ Focus the chat input with an empty draft and press `Space`, or press `Ctrl+Shift
 
 | Input | Action |
 | --- | --- |
+| `Ctrl+Shift+;` / `Cmd+Shift+;` | Focus the current chat input from within DSH (bind manually on Linux Web) |
 | `Space` | Open the palette when the chat input is focused and empty |
 | `Ctrl+Shift+,` / `Cmd+Shift+,` | Open or toggle the palette from anywhere |
 | `/` | List all session commands |
@@ -121,9 +122,11 @@ Commands are matched by token prefix, then by words in the token, label, and ali
 
 **Settings → General** includes “Space opens the session palette in an empty chat input”. The switch is on by default and is stored per browser in `localStorage`; it is shared by every tab in that browser and does not affect other browsers or machines.
 
-### Shortcut
+### Shortcuts
 
-The palette registers a rebindable DSH shortcut, `session-palette.open`, with the default `Ctrl+Shift+,` (`Cmd+Shift+,` on macOS). Change it in **Settings → General → Edit shortcuts**.
+In **Settings → General → Edit shortcuts**, search for “Focus chat input” or “Session palette” to rebind or clear either shortcut. The focus shortcut returns from a terminal or text editor in the same DSH page without changing the draft. It does not take over dialogs or iframes that do not forward keystrokes. `Tab` and `Shift+Tab` keep their normal behavior.
+
+The focus shortcut defaults to `Ctrl+Shift+;` on Windows and `Cmd+Shift+;` on macOS. Linux Web has a shorter list of accepted bindings, so the command is unbound by default. To assign `Ctrl+Shift+.` on Linux Web, clear or change the Inspector binding first if the shortcut editor reports a conflict.
 
 ## Screenshots
 

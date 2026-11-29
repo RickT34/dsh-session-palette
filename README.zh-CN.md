@@ -82,6 +82,7 @@ dsh plugin --profile web add dsh-session-palette
 
 | 输入 | 操作 |
 | --- | --- |
+| `Ctrl+Shift+;` / `Cmd+Shift+;` | 从 DSH 页面内聚焦当前聊天输入框（Linux Web 需手动绑定） |
 | `Space` | 聊天输入框有焦点且为空时打开面板 |
 | `Ctrl+Shift+,` / `Cmd+Shift+,` | 在任意位置打开或关闭面板 |
 | `/` | 列出全部会话命令 |
@@ -123,7 +124,9 @@ dsh plugin --profile web add dsh-session-palette
 
 ### 快捷键
 
-面板注册了可改键的 DSH 快捷键 `session-palette.open`，默认是 `Ctrl+Shift+,`（macOS 为 `Cmd+Shift+,`）。在 **设置 → 通用 → 编辑快捷键** 中修改。
+在 **设置 → 通用 → 编辑快捷键** 搜索「聚焦聊天输入框」或「会话命令面板」，即可改键或取消绑定。聚焦快捷键可从同一 DSH 页面里的终端或文本编辑器跳回当前聊天，不改动草稿；弹窗和未转发按键的 iframe 除外。普通 `Tab` 和 `Shift+Tab` 保持原生导航。
+
+Windows 默认 `Ctrl+Shift+;`，macOS 默认 `Cmd+Shift+;`。Linux Web 的可选组合较少，聚焦快捷键默认未绑定。可以在官方设置里把 `Ctrl+Shift+.` 分配给它；如果设置提示已被检查器占用，先清除或调整检查器的绑定。
 
 ## 截图
 

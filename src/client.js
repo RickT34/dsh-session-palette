@@ -1,9 +1,10 @@
 import { createShortcut, modalId, openNativeSettings, openNativeWorkspacePicker, openSidebarTab, runNavigation, runSessionFork, runSessionMenuCommand,
   workspaceAccessSnapshot, workspaceCreateSource } from './actions.js'
+import { createFocusShortcut, handleFocusShortcutKey } from './focus.js'
 import { dictionaries } from './locales.js'
 import { commandCompletion, commands, createCatalogs, currentSession, matches, missingCommandSession, parseQuery, searchCommands, searchSessionRows,
   sessionNumberKey, sessionNumberTarget, stepSelection } from './model.js'
-import { canOpenWithSpace, createSpacePreference } from './space.js'
+import { createSpacePreference, canOpenWithSpace } from './space.js'
 import css from './palette.css'
 import settingsCss from './settings.css'
 
@@ -254,6 +255,15 @@ window.__ModuleLoader__.load({
             return useSyncExternalStore(subscribe, snapshot) ? h(Palette, { ctx, t, dismiss: () => update(false) }) : null
           })
           yield ctx.shortcuts.register(createShortcut(() => t('title'), () => update(!visible)))
+          const focusShortcut = createFocusShortcut(ctx, window.document, () => t('focusComposer'))
+          yield ctx.shortcuts.register(focusShortcut)
+          if (ctx.shortcuts.runtime === 'web') {
+            const keydown = event => {
+              if (!visible) handleFocusShortcutKey(event, ctx.shortcuts, focusShortcut)
+            }
+            window.addEventListener('keydown', keydown, true)
+            yield () => window.removeEventListener('keydown', keydown, true)
+          }
           yield ctx.shortcuts.observeFixedInput(input => {
             if (visible || !space.getSnapshot()) return
             const canOpen = canOpenWithSpace(input, sessionId => {
