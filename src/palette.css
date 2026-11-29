@@ -39,13 +39,22 @@
 .dsh-sp-title, .dsh-sp-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-sp-title { flex: 1 1 auto; font-size: 13px; }
 .dsh-sp-detail { max-width: 46%; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
-.dsh-sp-running {
-  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; white-space: nowrap;
+.dsh-sp-status {
+  display: inline-flex; align-items: center; gap: 5px; flex: 0 1 auto; min-width: 0; max-width: 45%;
   color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px;
 }
-.dsh-sp-running-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-button-info-fill);
+.dsh-sp-status-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-sp-status-dot {
+  width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--dsw-alias-state-idle-primary);
 }
+.dsh-sp-status:is([data-status='approval'], [data-status='question'], [data-status='plan-review']) .dsh-sp-status-dot {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsh-sp-status:is([data-status='running'], [data-status='subagent-running']) .dsh-sp-status-dot {
+  background: var(--dsw-alias-button-info-fill);
+}
+.dsh-sp-status[data-status='completed-unread'] .dsh-sp-status-dot { background: var(--dsw-alias-state-done-primary); }
+.dsh-sp-status[data-status='idle'] { color: var(--dsw-alias-label-tertiary); }
 .dsh-sp-token { font: inherit; font-family: monospace; color: var(--dsw-alias-label-secondary); }
 .dsh-sp-number {
   flex: 0 0 18px; box-sizing: border-box; text-align: center; line-height: 16px;

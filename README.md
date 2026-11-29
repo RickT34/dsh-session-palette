@@ -22,7 +22,7 @@ When the chat composer has focus and its draft is empty — no text, no attachme
 
 ### Recent sessions in two keystrokes
 
-The palette opens on your recent sessions, newest first. The current session, blank drafts, subagent sessions, and archived sessions are left out. Press `1`–`9` to open one immediately, or `0` for the tenth. A running session is marked, so you can see what is still working before you switch.
+The palette opens on your recent sessions, newest first. The current session, blank drafts, subagent sessions, and archived sessions are left out. Press `1`–`9` to open one immediately, or `0` for the tenth. Recent sessions and search results show the live status from DSH: awaiting an answer, approval, or plan review; running; subagent running; completed and unread; or idle.
 
 ### Search by what you remember
 

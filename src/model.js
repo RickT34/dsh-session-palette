@@ -96,6 +96,16 @@ export function createCatalogs(sessions, workspaces) {
   return { sessions: sessionRows.sort(newestFirst), workspaces: workspaceRows.sort(newestFirst) }
 }
 
+export function sessionRowStatus(row, sessions, statuses) {
+  const status = statuses.get(row.id)
+  const pending = status?.pendingInteraction?.kind
+  if (pending === 'approval' || pending === 'question' || pending === 'plan-review') return pending
+  if (status?.running ?? row.running) return 'running'
+  const children = sessions.projectionsBySession?.[row.id]?.values?.subagentCatalog
+  if (children?.some(({ id }) => statuses.get(id)?.running ?? sessions.byId[id]?.running)) return 'subagent-running'
+  return status?.completionUnread ? 'completed-unread' : 'idle'
+}
+
 export function searchSessionRows(rows, filter, currentId) {
   return rows.filter(row => row.id !== currentId && matches(filter, row.title, row.detail))
 }

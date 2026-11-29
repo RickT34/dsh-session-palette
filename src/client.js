@@ -4,13 +4,23 @@ import { contentSearchQuery, contentSessionRows, scheduleContentSearch } from '.
 import { createFocusShortcut, handleFocusShortcutKey } from './focus.js'
 import { dictionaries } from './locales.js'
 import { commandCompletion, commands, createCatalogs, currentSession, matches, missingCommandSession, parseQuery, searchCommands, searchSessionRows,
-  sessionNumberKey, sessionNumberTarget, stepSelection } from './model.js'
+  sessionNumberKey, sessionNumberTarget, sessionRowStatus, stepSelection } from './model.js'
 import { createSpacePreference, canOpenWithSpace } from './space.js'
 import css from './palette.css'
 import settingsCss from './settings.css'
 
 const ns = 'dsh-session-palette'
 const emptyRows = []
+const emptyStatuses = new Map()
+const sessionStatusLabels = {
+  approval: 'sessionWaitingApproval',
+  question: 'sessionWaitingAnswer',
+  'plan-review': 'sessionPlanReview',
+  running: 'sessionRunning',
+  'subagent-running': 'sessionSubagentRunning',
+  'completed-unread': 'sessionCompletedUnread',
+  idle: 'sessionIdle',
+}
 const labels = {
   sessions: ['sessionQuery', 'recent', 'noSessions'],
   content: ['contentQuery', 'contentResults', 'contentEmpty'],
@@ -31,7 +41,12 @@ window.__ModuleLoader__.load({
       return useSyncExternalStore(subscribe, getSnapshot)
     }
 
-    function Palette({ ctx, t, dismiss }) {
+    function LivePalette({ useSessionStatus, ...props }) {
+      const statuses = useSessionStatus(snapshot => snapshot)
+      return h(Palette, { ...props, statuses })
+    }
+
+    function Palette({ ctx, t, dismiss, statuses = emptyStatuses }) {
       const sessions = useHostSnapshot(ctx.sessions.list)
       const workspaces = useHostSnapshot(ctx.workspaces.list)
       const panel = useHostSnapshot(ctx.layout.panelInfo)
@@ -226,6 +241,8 @@ window.__ModuleLoader__.load({
         h('div', { role: 'status' }, renderSearchStatus()),
         h('div', { id: listId, role: 'listbox', 'aria-label': t(section), 'aria-busy': loading || searching || undefined }, rows.map((row, index) => {
           const digit = mode === 'sessions' ? sessionNumberKey(query, index) : undefined
+          const status = mode === 'sessions' || mode === 'content' ? sessionRowStatus(row, sessions, statuses) : undefined
+          const statusLabel = status && t(sessionStatusLabels[status])
           const line = [
             mode === 'sessions' && query === '' && h('kbd', {
               className: `dsh-sp-token dsh-sp-number${digit ? '' : ' dsh-sp-number-empty'}`, 'aria-hidden': true,
@@ -233,8 +250,9 @@ window.__ModuleLoader__.load({
             row.token && h('kbd', { className: 'dsh-sp-token' }, row.token),
             h('span', { className: 'dsh-sp-title', title: row.title }, row.title),
             row.detail && h('span', { className: 'dsh-sp-detail', title: row.detail }, row.detail),
-            (mode === 'sessions' || mode === 'content') && row.running && h('span', { className: 'dsh-sp-running' },
-              h('span', { className: 'dsh-sp-running-dot', 'aria-hidden': true }), t('sessionRunning')),
+            status && h('span', { className: 'dsh-sp-status', 'data-status': status, title: statusLabel },
+              h('span', { className: 'dsh-sp-status-dot', 'aria-hidden': true }),
+              h('span', { className: 'dsh-sp-status-label' }, statusLabel)),
           ]
           return h('div', {
             key: row.id, id: optionId(index), ref: index === activeIndex ? activeRow : undefined,
@@ -292,8 +310,10 @@ window.__ModuleLoader__.load({
             visible = value
             for (const listener of listeners) listener()
           }
-          yield ctx.slots.register({ name: 'shell.overlay', id: ns, locale: ns }, function PaletteOverlay({ t }) {
-            return useSyncExternalStore(subscribe, snapshot) ? h(Palette, { ctx, t, dismiss: () => update(false) }) : null
+          yield ctx.slots.register({ name: 'shell.overlay', id: ns, locale: ns }, function PaletteOverlay({ t, useSessionStatus }) {
+            if (!useSyncExternalStore(subscribe, snapshot)) return null
+            const props = { ctx, t, dismiss: () => update(false) }
+            return typeof useSessionStatus === 'function' ? h(LivePalette, { ...props, useSessionStatus }) : h(Palette, props)
           })
           yield ctx.shortcuts.register(createShortcut(() => t('title'), () => update(!visible)))
           const focusShortcut = createFocusShortcut(ctx, window.document, () => t('focusComposer'))

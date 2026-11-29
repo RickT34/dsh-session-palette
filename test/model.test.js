@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commandCompletion, commands, createCatalogs, currentSession, matches, matchesCommand, missingCommandSession, parseQuery, searchCommands,
-  searchSessionRows, sessionNumberKey, sessionNumberTarget, stepSelection } from '../src/model.js'
+  searchSessionRows, sessionNumberKey, sessionNumberTarget, sessionRowStatus, stepSelection } from '../src/model.js'
 
 for (const [input, expected] of [
   ['', { mode: 'sessions', filter: '' }],
@@ -105,6 +105,42 @@ test('a live running status updates search results without moving the session', 
 
   assert.deepEqual(rows(true), [['newer', false], ['older', true]])
   assert.deepEqual(rows(false), [['newer', false], ['older', false]])
+})
+
+for (const kind of ['question', 'approval', 'plan-review']) {
+  test(`a pending ${kind} overrides running and unread completion`, () => {
+    const row = { id: 'parent', running: true }
+    const statuses = new Map([['parent', { running: true, pendingInteraction: { kind }, completionUnread: true }]])
+    assert.equal(sessionRowStatus(row, { byId: {} }, statuses), kind)
+  })
+}
+
+for (const [name, baseline, live, child, expected] of [
+  ['running beats active children and unread completion', false, { running: true, completionUnread: true }, true, 'running'],
+  ['live stopped beats a stale running summary', true, { running: false, completionUnread: true }, false, 'completed-unread'],
+  ['active children beat unread completion', false, { running: false, completionUnread: true }, true, 'subagent-running'],
+  ['a missing live status falls back to the summary', true, undefined, false, 'running'],
+  ['a session without activity or an unread completion is idle', false, undefined, false, 'idle'],
+]) {
+  test(`session status: ${name}`, () => {
+    const row = { id: 'parent', running: baseline }
+    const sessions = {
+      byId: { child: { running: child } },
+      projectionsBySession: { parent: { values: { subagentCatalog: [{ id: 'child' }] } } },
+    }
+    const statuses = new Map([['parent', live]])
+    assert.equal(sessionRowStatus(row, sessions, statuses), expected)
+  })
+}
+
+test('a live child stop clears its parent badge even if the child summary is still running', () => {
+  const row = { id: 'parent', running: false }
+  const sessions = {
+    byId: { child: { running: true } },
+    projectionsBySession: { parent: { values: { subagentCatalog: [{ id: 'child' }] } } },
+  }
+  const statuses = new Map([['child', { running: false }]])
+  assert.equal(sessionRowStatus(row, sessions, statuses), 'idle')
 })
 
 test('rename targets the visible main conversation, not a background-retained session', () => {
