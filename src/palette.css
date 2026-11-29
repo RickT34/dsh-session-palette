@@ -61,3 +61,19 @@
 .dsh-sp-close { width: 26px; height: 26px; justify-content: center; font-size: 18px; }
 .dsh-sp-message { margin: 0; padding: 14px 8px; color: var(--dsw-alias-label-secondary); font-size: 13px; }
 .dsh-sp-error { border-top: 1px solid var(--dsw-alias-border-l2); padding: 8px 14px; }
+.dsh-sp-loading { display: flex; align-items: center; gap: 8px; }
+.dsh-sp-spinner {
+  width: 12px; height: 12px; flex: 0 0 12px; box-sizing: border-box; border-radius: 50%;
+  border: 1.5px solid var(--dsw-alias-border-l3); border-top-color: currentColor;
+  animation: dsh-sp-spin 850ms linear infinite;
+}
+@keyframes dsh-sp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dsh-sp-spinner { animation: none; } }
+.dsh-sp-content-option { flex-direction: column; align-items: stretch; gap: 2px; padding-block: 6px; }
+.dsh-sp-option-line { display: flex; align-items: center; min-width: 0; gap: 10px; }
+.dsh-sp-snippet {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsw-alias-label-secondary); font-size: 12px;
+}
+.dsh-sp-config p { margin: 0; }
+.dsh-sp-config p + p { margin-top: 6px; }

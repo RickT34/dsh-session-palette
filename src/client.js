@@ -1,5 +1,6 @@
 import { createShortcut, modalId, openNativeSettings, openNativeWorkspacePicker, openSidebarTab, runNavigation, runSessionFork, runSessionMenuCommand,
   workspaceAccessSnapshot, workspaceCreateSource } from './actions.js'
+import { contentSearchQuery, contentSessionRows, scheduleContentSearch } from './content-search.js'
 import { createFocusShortcut, handleFocusShortcutKey } from './focus.js'
 import { dictionaries } from './locales.js'
 import { commandCompletion, commands, createCatalogs, currentSession, matches, missingCommandSession, parseQuery, searchCommands, searchSessionRows,
@@ -12,6 +13,7 @@ const ns = 'dsh-session-palette'
 const emptyRows = []
 const labels = {
   sessions: ['sessionQuery', 'recent', 'noSessions'],
+  content: ['contentQuery', 'contentResults', 'contentEmpty'],
   workspaces: ['workspaceQuery', 'workspaces', 'noWorkspaces'],
   commands: ['commandQuery', 'commands', 'noCommands'],
 }
@@ -36,6 +38,8 @@ window.__ModuleLoader__.load({
       const catalogs = useMemo(() => createCatalogs(sessions, workspaces), [sessions, workspaces])
       const current = currentSession(sessions, panel)
       const [query, setQuery] = useState('')
+      const [composing, setComposing] = useState(false)
+      const [searchResult, setSearchResult] = useState(null)
       const [selection, setSelection] = useState(null)
       const [error, setError] = useState(null)
       const dialog = useRef(null)
@@ -44,19 +48,36 @@ window.__ModuleLoader__.load({
       const listId = useId()
       const { mode, filter } = parseQuery(query)
       const [queryLabel, sectionLabel, emptyLabel] = labels[mode]
+      const catalogReady = sessions.phase === 'ready' && workspaces.phase === 'ready'
+      const localRows = mode === 'sessions' ? searchSessionRows(catalogs.sessions, filter, current?.id) : emptyRows
+      const contentQuery = contentSearchQuery(mode, filter, localRows.length, catalogReady)
+      const request = useMemo(() => composing || contentQuery === null ? null : { query: contentQuery }, [composing, contentQuery])
+      const content = request !== null && searchResult?.request === request ? searchResult.value : null
+      useEffect(() => {
+        if (request !== null) {
+          return scheduleContentSearch(ctx.sessions, request.query, value => setSearchResult({ request, value }))
+        }
+      }, [ctx, request])
+
       const workspaceRows = mode === 'workspaces' ? catalogs.workspaces : emptyRows
       const access = useMemo(() => workspaceAccessSnapshot(ctx.remoteAccess, workspaceRows), [ctx, workspaceRows])
       const grants = useSyncExternalStore(access.subscribe, access.getSnapshot)
+      const showingContent = mode === 'content' || contentQuery !== null
       const rows = mode === 'commands'
         ? searchCommands(filter, t).map(row => ({
           ...row, title: t(row.label), disabled: missingCommandSession(row, current),
         }))
         : mode === 'workspaces'
           ? workspaceRows.filter((row, index) => grants[index] === '1' && matches(filter, row.title, row.detail))
-          : searchSessionRows(catalogs.sessions, filter, current?.id)
+          : showingContent
+            ? content?.status === 'ready' ? contentSessionRows(catalogs.sessions, content.items, current?.id) : emptyRows
+            : localRows
       const activeIndex = Math.max(0, rows.findIndex(row => row.id === selection))
       const active = rows[activeIndex]
-      const loading = mode === 'workspaces' ? workspaces.phase !== 'ready' : mode === 'sessions' && sessions.phase !== 'ready'
+      const loading = mode === 'workspaces' ? workspaces.phase !== 'ready'
+        : mode === 'content' || mode === 'sessions' ? !catalogReady : false
+      const searching = request !== null && content === null
+      const section = showingContent ? 'contentResults' : sectionLabel
       const optionId = index => `${listId}-option-${index}`
 
       useLayoutEffect(() => {
@@ -81,8 +102,8 @@ window.__ModuleLoader__.load({
       }
 
       function selectCommand(command) {
-        if (command.id === 'new') {
-          changeQuery('/n ')
+        if (command.id === 'new' || command.id === 'search-content') {
+          changeQuery(`${command.token} `)
           input.current?.focus({ preventScroll: true })
           return
         }
@@ -129,7 +150,7 @@ window.__ModuleLoader__.load({
       }
 
       function handleKey(event) {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        if (composing || event.nativeEvent.isComposing || event.keyCode === 229) return
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
         if (event.key === ' ' && event.repeat && query === '') {
           event.preventDefault()
@@ -152,13 +173,27 @@ window.__ModuleLoader__.load({
           }
           case 'Enter': {
             event.preventDefault()
-            if (event.repeat && mode === 'commands') return
+            if (event.repeat) return
             const completion = mode === 'commands' ? commandCompletion(active, filter) : undefined
             if (completion) changeQuery(completion)
             else select(active)
             break
           }
         }
+      }
+
+      function renderSearchStatus() {
+        if (mode === 'content' && !filter) return h('p', { className: 'dsh-sp-message' }, t('contentPrompt'))
+        if (searching) return h('p', { className: 'dsh-sp-message dsh-sp-loading' },
+          h('span', { className: 'dsh-sp-spinner', 'aria-hidden': true }), t('contentLoading'))
+        if (content?.status === 'unavailable') return h('div', { className: 'dsh-sp-message dsh-sp-config' },
+          h('p', null, t('contentUnavailable')), h('p', null, t('contentConfig')))
+        if (showingContent && composing) return null
+        const message = content?.status === 'error' ? 'contentFailed'
+          : content?.hasMore ? 'contentMore'
+            : content?.status === 'ready' && rows.length > 0 ? 'contentFound'
+              : rows.length === 0 ? loading ? 'loading' : showingContent ? 'contentEmpty' : emptyLabel : null
+        return message && h('p', { className: 'dsh-sp-message' }, t(message, { count: rows.length }))
       }
 
       return h('dialog', {
@@ -180,30 +215,36 @@ window.__ModuleLoader__.load({
           'aria-controls': listId, 'aria-expanded': true,
           'aria-activedescendant': active ? optionId(activeIndex) : undefined,
           spellCheck: false, autoComplete: 'off',
+          onCompositionStart: () => setComposing(true), onCompositionEnd: () => setComposing(false),
           onChange: event => changeQuery(event.target.value), onKeyDown: handleKey,
         }),
         h('button', { type: 'button', className: 'dsh-sp-btn dsh-sp-close', onClick: close,
           'aria-label': t('close'), title: t('close') }, '×'),
       ),
       h('div', { className: 'dsh-sp-scroll' },
-        h('p', { className: 'dsh-sp-section' }, t(sectionLabel)),
-        rows.length === 0 && h('p', { className: 'dsh-sp-message', role: 'status' }, t(loading ? 'loading' : emptyLabel)),
-        h('div', { id: listId, role: 'listbox', 'aria-label': t(sectionLabel) }, rows.map((row, index) => {
+        h('p', { className: 'dsh-sp-section' }, t(section)),
+        h('div', { role: 'status' }, renderSearchStatus()),
+        h('div', { id: listId, role: 'listbox', 'aria-label': t(section), 'aria-busy': loading || searching || undefined }, rows.map((row, index) => {
           const digit = mode === 'sessions' ? sessionNumberKey(query, index) : undefined
+          const line = [
+            mode === 'sessions' && query === '' && h('kbd', {
+              className: `dsh-sp-token dsh-sp-number${digit ? '' : ' dsh-sp-number-empty'}`, 'aria-hidden': true,
+            }, digit),
+            row.token && h('kbd', { className: 'dsh-sp-token' }, row.token),
+            h('span', { className: 'dsh-sp-title', title: row.title }, row.title),
+            row.detail && h('span', { className: 'dsh-sp-detail', title: row.detail }, row.detail),
+            (mode === 'sessions' || mode === 'content') && row.running && h('span', { className: 'dsh-sp-running' },
+              h('span', { className: 'dsh-sp-running-dot', 'aria-hidden': true }), t('sessionRunning')),
+          ]
           return h('div', {
             key: row.id, id: optionId(index), ref: index === activeIndex ? activeRow : undefined,
-            className: 'dsh-sp-option', role: 'option', 'aria-selected': index === activeIndex,
+            className: showingContent ? 'dsh-sp-option dsh-sp-content-option' : 'dsh-sp-option',
+            role: 'option', 'aria-selected': index === activeIndex,
             'aria-disabled': row.disabled || undefined, 'aria-keyshortcuts': digit,
             onPointerMove: event => { if (event.pointerType === 'mouse') setSelection(row.id) },
             onMouseDown: event => event.preventDefault(), onClick: () => select(row),
-          }, mode === 'sessions' && query === '' && h('kbd', {
-            className: `dsh-sp-token dsh-sp-number${digit ? '' : ' dsh-sp-number-empty'}`, 'aria-hidden': true,
-          }, digit), row.token && h('kbd', { className: 'dsh-sp-token' }, row.token),
-          h('span', { className: 'dsh-sp-title', title: row.title }, row.title),
-          row.detail && h('span', { className: 'dsh-sp-detail', title: row.detail }, row.detail),
-          mode === 'sessions' && row.running && h('span', { className: 'dsh-sp-running' },
-            h('span', { className: 'dsh-sp-running-dot', 'aria-hidden': true }), t('sessionRunning')),
-          )
+          }, ...(showingContent ? [h('span', { className: 'dsh-sp-option-line' }, ...line),
+            row.snippet && h('span', { className: 'dsh-sp-snippet', title: row.snippet }, row.snippet)] : line))
         })),
       ),
       error && h('p', { className: 'dsh-sp-message dsh-sp-error', role: 'status' }, t(error)),

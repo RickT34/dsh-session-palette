@@ -125,6 +125,6 @@ export function workspaceAccessSnapshot(remoteAccess, rows) {
 }
 
 export function runNavigation(uiWorkspace, mode, id) {
-  if (mode === 'sessions') uiWorkspace.openSession(id)
+  if (mode === 'sessions' || mode === 'content') uiWorkspace.openSession(id)
   else if (mode === 'workspaces') uiWorkspace.startSession(id)
 }

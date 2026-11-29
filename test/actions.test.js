@@ -222,6 +222,12 @@ test('opening a result uses its exact session identity', () => {
   assert.equal(startSession.mock.callCount(), 0)
 })
 
+test('opening a /s result navigates to the existing session', () => {
+  const openSession = test.mock.fn()
+  runNavigation({ openSession }, 'content', 'body-hit')
+  assert.deepEqual(openSession.mock.calls.map(call => call.arguments), [['body-hit']])
+})
+
 test('new session passes the selected workspace identity into host navigation', () => {
   const openSession = test.mock.fn()
   const startSession = test.mock.fn()

@@ -1,5 +1,6 @@
 export const commands = [
   { id: 'new', token: '/n', label: 'newSession', aliases: ['new'], footer: true },
+  { id: 'search-content', token: '/s', label: 'searchContent', aliases: ['search', 'find', 'messages'] },
   { id: 'open', token: '/open', label: 'addWorkspace', aliases: ['workspace-add', 'open folder'] },
   { id: 'rename', token: '/r', label: 'renameSession', aliases: ['rename'], footer: true, scope: 'saved' },
   { id: 'pin', token: '/pin', label: 'pinSession', aliases: ['unpin'], scope: 'saved' },
@@ -19,6 +20,7 @@ export function parseQuery(input) {
   const command = normalize(head)
   const filter = query.slice(head.length).trim()
   if (command === '/n' || command === '/new') return { mode: 'workspaces', filter }
+  if (command === '/s') return { mode: 'content', filter }
   return { mode: 'commands', filter: normalize(query.trim()).slice(1).replace(/\s+/gu, ' ') }
 }
 
@@ -29,8 +31,12 @@ export function matchesCommand(filter, row, label) {
 }
 
 export function searchCommands(filter, translate) {
-  const exact = commands.find(row => row.token === `/${filter}`)
-  return exact ? [exact] : commands.filter(row => matchesCommand(filter, row, translate(row.label)))
+  const prefix = `/${filter}`
+  const exact = commands.find(row => row.token === prefix)
+  if (exact) return [exact]
+  const isPrefix = row => row.token.startsWith(prefix)
+  return commands.filter(row => matchesCommand(filter, row, translate(row.label)))
+    .sort((a, b) => Number(isPrefix(b)) - Number(isPrefix(a)))
 }
 
 export function commandCompletion(command, filter) {

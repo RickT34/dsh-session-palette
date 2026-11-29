@@ -28,11 +28,14 @@ The palette opens on your recent sessions, newest first. The current session, bl
 
 Type part of a session title, a workspace name, or a path. Every whitespace-separated word has to match somewhere in the row, in any order, so `palette release` finds “Release checklist” inside the `palette` workspace. Case and full-width characters are normalized.
 
+If no title or workspace metadata matches, the palette searches past user and assistant messages and shows a matching excerpt. Type `/s keywords` to search message text directly, even when a title matches. Content search uses DSH’s token and phrase matching rather than arbitrary substrings. See [Content search](#content-search) to enable it.
+
 ### Quick actions with `/`
 
 Type `/` to list every command, then keep typing to filter:
 
 - `/n [workspace]` — pick a workspace and start a new session there.
+- `/s keywords` — search conversation messages directly.
 - `/open` — add a workspace without leaving the current session.
 - `/r`, `/pin`, `/archive`, `/fork` — rename, pin, archive, or fork the current session.
 - `/files`, `/terminal` — jump to the Files or Terminal tab.
@@ -43,7 +46,7 @@ Commands that need a session act on the session in the foreground. When a non-co
 
 ### Native and unobtrusive
 
-The palette is a real DSH client plugin: it uses DSH's overlay slot, theme variables, localization, and native actions and dialogs for rename, archive, workspace creation, and settings. It follows light and dark themes, speaks English and Chinese, ships no production dependencies, and makes no network requests.
+The palette is a real DSH client plugin: it uses DSH's overlay slot, theme variables, localization, and native actions and dialogs for rename, archive, workspace creation, and settings. It follows light and dark themes, speaks English and Chinese, and ships no production dependencies. Content search uses the DSH host without contacting external services.
 
 ## Requirements
 
@@ -121,6 +124,19 @@ Commands are matched by token prefix, then by words in the token, label, and ali
 ### Space to open
 
 **Settings → General** includes “Space opens the session palette in an empty chat input”. The switch is on by default and is stored per browser in `localStorage`; it is shared by every tab in that browser and does not affect other browsers or machines.
+
+### Content search
+
+DSH Web disables full-text indexing by default. Title and workspace searches still work; the palette shows setup guidance only when it needs to search the conversation text. To enable it, add or update this entry in your Web profile’s `cordis.patch.yml`:
+
+```yaml
+- id: session-query-sqlite
+  config:
+    path: ':memory:'
+    openAt: first-search
+```
+
+Keep the existing `path` and other settings if you already use an on-disk index. `first-search` opens the index on the first content query, which may take longer. Queries go through the DSH host and are not sent to a model.
 
 ### Shortcuts
 

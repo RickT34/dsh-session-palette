@@ -13,6 +13,9 @@ for (const [input, expected] of [
   ['/N  Work Folder  ', { mode: 'workspaces', filter: 'Work Folder' }],
   ['/new  项目', { mode: 'workspaces', filter: '项目' }],
   ['/next', { mode: 'commands', filter: 'next' }],
+  ['/s', { mode: 'content', filter: '' }],
+  ['／Ｓ　Hello 世界 ', { mode: 'content', filter: 'Hello 世界' }],
+  ['/status', { mode: 'commands', filter: 'status' }],
 ]) {
   test(`query ${JSON.stringify(input)} routes to ${expected.mode}`, () => {
     assert.deepEqual(parseQuery(input), expected)

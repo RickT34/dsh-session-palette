@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-palette",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A VS Code-style command palette for DeepSeek Harness: press Space in the chat input to switch recent sessions or run quick session commands.",
   "license": "MIT",
   "author": "RickT34",
